@@ -86,4 +86,10 @@ py deploy/verify.py https://YOUR_USERNAME.pythonanywhere.com --replay "path/to/0
 
 Use `--region eu` for an EU account and verify the matching `eu.pythonanywhere.com` hostname. The script uses the [PythonAnywhere ASGI API](https://help.pythonanywhere.com/pages/ASGIAPI/) and refuses to overwrite another application on the account's domain. The [Beginner account has one web app with a one-month expiry](https://help.pythonanywhere.com/pages/FreeAccountsFeatures/).
 
+### Replit publishing
+
+For an account with publishing and production database access, build a private ZIP import using `py deploy/build_replit.py "path/to/02-payment-reconciliation/data" "../track02-replit.zip"` from a committed revision. The ZIP contains the normalized fictional SQLite fixture as a project file. The published app uses that fixture for read-only source data and a production Postgres database for the verified event journal. Set the webhook secret and the three Authorize.net settings in deployment secrets. The journal uses Replit's production `DATABASE_URL` or an explicit `RECON_EVENT_DATABASE_URL`. The app rejects webhook delivery when that production connection is unavailable, so the sender can retry.
+
+The checked account shows Free in Billing, but Replit blocked ZIP import with “The Starter plan is unavailable. Choose a paid plan to continue.” [Replit's current Starter documentation](https://docs.replit.com/billing/plans/starter-plan) says that Starter is closed to new builders. This deployment has not been published on Replit.
+
 See [BUILD_LOG.md](BUILD_LOG.md) for rule choices, verification, and remaining challenge work.

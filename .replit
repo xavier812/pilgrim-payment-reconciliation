@@ -4,7 +4,7 @@ run = ["python", "-m", "uvicorn", "reconciliation.api:app", "--host", "0.0.0.0",
 
 [deployment]
 deploymentTarget = "autoscale"
-build = ["python", "-m", "pip", "install", "-r", "requirements.txt"]
+build = ["python", "-m", "pip", "install", "-r", "requirements-replit.txt"]
 run = ["python", "-m", "uvicorn", "reconciliation.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
 
 [[ports]]
