@@ -1,6 +1,7 @@
 import csv
 import sqlite3
-from datetime import date, datetime, timedelta, timezone
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -15,9 +16,13 @@ def rupees(value):
     return int(paise)
 
 
-def local_date(value):
+def local_datetime(value):
     parsed = datetime.fromisoformat(value)
-    return (parsed if parsed.tzinfo is None else parsed.astimezone(IST)).date().isoformat()
+    return parsed.replace(tzinfo=IST) if parsed.tzinfo is None else parsed.astimezone(IST)
+
+
+def local_date(value):
+    return local_datetime(value).date().isoformat()
 
 
 def unix_date(value):
@@ -44,6 +49,7 @@ def bank_credit(value):
 SOURCES = {
     "store_orders": ("orders", None, {
         "order_id": "order_id", "ordered_on": ("created_at", local_date),
+        "ordered_at": ("created_at", lambda v: local_datetime(v).isoformat()),
         "amount": ("total", rupees), "method": "payment_method", "gateway": "gateway",
         "status": "financial_status", "delivery_status": "delivery_status",
         "delivered_on": ("delivered_at", lambda v: local_date(v) if v else None),
@@ -106,7 +112,8 @@ def read_source(folder, name, mapping, gateway):
                 if gateway:
                     record["gateway"] = gateway
                 for key, value in record.items():
-                    if (key.endswith("_id") or key == "reference" or key == "awb") and not value:
+                    optional_order_link = key == "order_id" and name in {"razorpay_payments", "cashfree_payments"}
+                    if not optional_order_link and (key.endswith("_id") or key in {"reference", "awb"}) and not value:
                         raise ValueError(f"Missing {key}")
                 yield record
             except (ValueError, ArithmeticError, KeyError, OSError) as error:
@@ -118,9 +125,12 @@ def import_snapshot(database, folder):
         (table, list(read_source(folder, name, mapping, gateway)))
         for name, (table, gateway, mapping) in SOURCES.items()
     ]
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         connection.executescript(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
         connection.execute("BEGIN IMMEDIATE")
+        order_columns = {column[1] for column in connection.execute("PRAGMA table_info(orders)")}
+        if "ordered_at" not in order_columns:
+            connection.execute("ALTER TABLE orders ADD COLUMN ordered_at TEXT NOT NULL DEFAULT ''")
         for table in dict.fromkeys(table for table, _ in batches):
             connection.execute(f"DELETE FROM {table}")
         for table, records in batches:

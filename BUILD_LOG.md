@@ -1,0 +1,40 @@
+# Build log
+
+## Milestone 1 · Monthly import and exceptions export
+
+The finance team needs to follow an order's money from checkout to the bank and find the differences that need action before month-end. This milestone establishes the monthly data and exception rules.
+
+```text
+Store, gateways, courier and bank CSVs
+                  |
+                  v
+ Validate and normalize all nine inputs
+                  |
+                  v
+ SQLite snapshot (one replacement transaction)
+                  |
+                  v
+ Compare orders, payment events in the exports, and bank evidence
+                  |
+                  v
+ output/exceptions.csv
+```
+
+### Decisions and assumptions
+
+- **Exact money.** Razorpay already uses paise. Convert rupee fields to integer paise on input and format as two decimal places on export. This preserves equality to the paisa across fees, GST, and payout lines.
+- **Source ownership.** The store provides what the customer owes. A successful gateway attempt provides evidence of capture. Settlement reports show what should arrive after deductions. The bank confirms cash arrival. Match credits by transfer rail and UTR or remittance reference. Amount-only matching could pair two unrelated transfers of the same size.
+- **Replace a snapshot atomically.** Validate the files before opening the write transaction. A repeat import replaces the same dataset, and a rejected insert rolls back the replacement. A read transaction sees one committed snapshot. The CSV is derived and can be rebuilt. It is written to a temporary file before replacing the previous export.
+- **Dates and aging.** The bank and payout evidence for the supplied month ends on 9 December. Use a 10-day COD deadline from the brief, a two-day gateway settlement window based on the described payout cadence, and until the following day for a reported payout to appear in the bank feed. Treat the first 5 hours 30 minutes of the store month as incomplete Razorpay CSV coverage when no successful attempt exists. Correlate with webhook evidence in the next milestone. Exclude unknown-order captures outside the selected IST month.
+- **Multiple successful payments.** Prefer a capture for the exact order total, then the listed gateway. Break further ties using payment date and ID. Each additional positive successful payment is a duplicate candidate. The identifiers provide a reproducible choice when multiple captures on the same day look alike.
+- **Payout differences.** Use payout line net (gross less fees and tax) against bank credits. Compare COD amounts at the order and transfer levels. Review rows represent separate findings and can overlap in money at stake.
+
+### Verification and course corrections
+
+Codex assisted with inspecting the supplied data, implementing the importer and export, and running checks. The initial bank diagnostic did not distinguish missing evidence caused by reporting windows. Comparing store and gateway dates identified the UTC/IST boundary, and the export now treats early Razorpay orders without capture evidence as unresolved coverage. The supplied month imports 13,644 CSV rows and exports 52 findings as of 9 December. Transfer UTR919520984634 is 250.00 INR short and UTR231010945975 has no bank credit in the supplied statement. The organizer's answer key has not been used for verification.
+
+### Remaining work and cost
+
+The database currently holds one CSV snapshot per file. The first pass leaves early Razorpay gaps and adjustment-to-chargeback checks open. Chargeback records are imported, and settlement adjustments already affect net payout math. Add chargeback checks, a tie-out that avoids double-counting overlapping findings, and traceable evidence in the finance UI. Add authenticated and replay-safe webhook ingestion, a real third-party sandbox HTTP integration, deployment, and the demo recording. Update this log after exercising those paths.
+
+The local import/export runs with Python and SQLite and incurs zero API spend. Estimate deployment and sandbox usage once those integrations are chosen.

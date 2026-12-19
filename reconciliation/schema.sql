@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS orders (
     order_id TEXT PRIMARY KEY NOT NULL,
     ordered_on TEXT NOT NULL,
+    ordered_at TEXT NOT NULL,
     amount INTEGER NOT NULL,
     method TEXT NOT NULL,
     gateway TEXT NOT NULL,

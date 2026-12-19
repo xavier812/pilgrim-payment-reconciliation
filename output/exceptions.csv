@@ -1,0 +1,53 @@
+issue_type,order_id,payment_id,amount,explanation
+BANK_CREDIT_MISSING,,setl_t7rhN3EfRde7,79720.43,Reported payout UTR231010945975 has no matching credit on the bank statement.
+COD_REMITTANCE_MISSING,PG101225,,2548.30,The courier has reported no remittance more than ten days after delivery.
+DUPLICATE_PAYMENT,PG102291,8607803914,2427.30,Another successful payment already covers this order's primary charge.
+DUPLICATE_PAYMENT,PG103813,pay_W3TcxYEJDbrBus,1917.60,Another successful payment already covers this order's primary charge.
+COD_REMITTANCE_MISSING,PG103598,,1598.00,The courier has reported no remittance more than ten days after delivery.
+COD_REMITTANCE_MISSING,PG100388,,1499.00,The courier has reported no remittance more than ten days after delivery.
+ORDER_WITHOUT_CAPTURE,PG102851,pay_zrLaKBXvZ3xZxY,1278.40,The store marks this order paid but the gateway records no successful payment.
+DUPLICATE_PAYMENT,PG101955,3800960584,1198.50,Another successful payment already covers this order's primary charge.
+ORDER_WITHOUT_CAPTURE,PG100439,pay_vBDpL3y2PGnYDg,1198.50,The store marks this order paid but the gateway records no successful payment.
+REFUND_FAILED,PG104189,9639052986,1198.50,The gateway reports that refund rfnd_sfGP2HF2pVsJ failed.
+PAYMENT_NOT_SETTLED,PG101424,pay_kSghNrLCKVs4S6,1170.70,The gateway captured the payment but no payout line appeared within two days.
+PAYMENT_WITHOUT_ORDER,PG953665,pay_5bvnNByBysqCRi,1098.00,The gateway captured a payment with no matching order in the store export.
+PAYMENT_NOT_SETTLED,PG104827,7100124334,1073.39,The gateway captured the payment but no payout line appeared within two days.
+PAYMENT_NOT_SETTLED,PG100231,3889041823,994.64,The gateway captured the payment but no payout line appeared within two days.
+COD_REMITTANCE_MISSING,PG102702,,958.40,The courier has reported no remittance more than ten days after delivery.
+PAYMENT_NOT_SETTLED,PG100579,pay_hwnQYMeXcZJwxB,935.78,The gateway captured the payment but no payout line appeared within two days.
+PAYMENT_WITHOUT_ORDER,PG940139,pay_NTQaxis3kcnGTm,899.00,The gateway captured a payment with no matching order in the store export.
+COD_REMITTANCE_MISSING,PG104374,,878.40,The courier has reported no remittance more than ten days after delivery.
+PAYMENT_NOT_SETTLED,PG103482,pay_ieYje6XD4pm9Cu,876.81,The gateway captured the payment but no payout line appeared within two days.
+ORDER_WITHOUT_CAPTURE,PG101724,7433112483,809.10,The store marks this order paid but the gateway records no successful payment.
+PAYMENT_NOT_SETTLED,PG104059,pay_2N2bhMrvtEzbr5,780.14,The gateway captured the payment but no payout line appeared within two days.
+DUPLICATE_PAYMENT,PG100986,6205587187,719.20,Another successful payment already covers this order's primary charge.
+DUPLICATE_PAYMENT,PG104092,pay_wTw5Kfdjc8Ft5M,719.10,Another successful payment already covers this order's primary charge.
+COD_REMITTANCE_MISSING,PG104273,,678.30,The courier has reported no remittance more than ten days after delivery.
+PAYMENT_WITHOUT_ORDER,PG941819,pay_RMwLqHeGLRyMDq,649.00,The gateway captured a payment with no matching order in the store export.
+PAYMENT_WITHOUT_ORDER,PG986829,pay_Lr9HXVJYqVwKiR,649.00,The gateway captured a payment with no matching order in the store export.
+DUPLICATE_PAYMENT,PG100140,pay_Uxf4X8ERz2S3Cf,639.20,Another successful payment already covers this order's primary charge.
+COD_REMITTANCE_MISSING,PG104138,,559.20,The courier has reported no remittance more than ten days after delivery.
+REFUND_FAILED,PG102478,pay_Fs9jQMFXLnCD7h,549.00,The gateway reports that refund rfnd_fECDNc6adAdP failed.
+PAYMENT_NOT_SETTLED,PG101879,9131261832,536.69,The gateway captured the payment but no payout line appeared within two days.
+COD_REMITTANCE_MISSING,PG104322,,528.20,The courier has reported no remittance more than ten days after delivery.
+PAYMENT_WITHOUT_ORDER,PG914441,pay_CXph9AFMvSvTKw,499.00,The gateway captured a payment with no matching order in the store export.
+PAYMENT_WITHOUT_ORDER,PG950081,pay_KsHhkpVJ2cyANK,499.00,The gateway captured a payment with no matching order in the store export.
+COD_REMITTANCE_MISSING,PG100100,,498.00,The courier has reported no remittance more than ten days after delivery.
+REFUND_FAILED,PG104172,pay_axwTPCmaB5UKm8,498.00,The gateway reports that refund rfnd_mwzgrjmE2YpT failed.
+DUPLICATE_PAYMENT,PG101358,pay_WBUsYbjdrcqCCF,460.75,Another successful payment already covers this order's primary charge.
+ORDER_WITHOUT_CAPTURE,PG102554,pay_kTaVQ2q4ST72Jm,460.75,The store marks this order paid but the gateway records no successful payment.
+REFUND_FAILED,PG101554,pay_hJPJ8Va7zSTgHC,448.20,The gateway reports that refund rfnd_uXdzDbns9XWt failed.
+DUPLICATE_PAYMENT,PG103869,pay_SsdZwZUdzEJ6u5,423.25,Another successful payment already covers this order's primary charge.
+COD_REMITTANCE_MISSING,PG102113,,385.75,The courier has reported no remittance more than ten days after delivery.
+ORDER_WITHOUT_CAPTURE,PG104737,pay_8XvNpB8CR2Tsy2,363.10,The store marks this order paid but the gateway records no successful payment.
+BANK_CREDIT_SHORT,,84124710,250.00,Bank credits for UTR919520984634 differ from the reported net payout.
+PAYMENT_AMOUNT_MISMATCH,PG100578,pay_wQ75QqRqp3UPEB,200.00,The successful payment amount differs from the store order total.
+PAYMENT_AMOUNT_MISMATCH,PG102267,pay_stp83vjUb24swy,200.00,The successful payment amount differs from the store order total.
+COD_REMITTANCE_SHORT,PG101333,642491485961,150.00,The courier reported remitting less than the store's cash-on-delivery total.
+PAYMENT_AMOUNT_MISMATCH,PG104207,pay_9cLuWvzasfAPLe,150.00,The successful payment amount differs from the store order total.
+COD_REMITTANCE_SHORT,PG102367,027679918244,100.00,The courier reported remitting less than the store's cash-on-delivery total.
+COD_REMITTANCE_SHORT,PG103199,832420095410,100.00,The courier reported remitting less than the store's cash-on-delivery total.
+COD_REMITTANCE_SHORT,PG103552,629772916169,100.00,The courier reported remitting less than the store's cash-on-delivery total.
+COD_REMITTANCE_SHORT,PG104372,716892321711,100.00,The courier reported remitting less than the store's cash-on-delivery total.
+PAYMENT_AMOUNT_MISMATCH,PG100899,pay_XgMy97iRqejNAv,50.00,The successful payment amount differs from the store order total.
+PAYMENT_AMOUNT_MISMATCH,PG104690,4956225650,50.00,The successful payment amount differs from the store order total.
