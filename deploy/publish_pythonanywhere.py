@@ -38,12 +38,15 @@ def put_file(base, token, path, payload):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("username")
-    parser.add_argument("bundle", type=Path)
+    parser.add_argument("bundle", type=Path, nargs="?")
+    parser.add_argument("--reload-only", action="store_true", help="Reload an existing Track 02 site in place")
     parser.add_argument("--region", choices=HOSTS, default="us")
     parser.add_argument("--token-file", type=Path)
     args = parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9_]{1,32}", args.username):
         parser.error("Invalid PythonAnywhere username.")
+    if not args.reload_only and not args.bundle:
+        parser.error("Pass the Track 02 release bundle or use --reload-only.")
     token = (args.token_file.read_text(encoding="utf-8-sig").strip() if args.token_file else
              os.environ.get("PYTHONANYWHERE_API_TOKEN") or getpass("PythonAnywhere API token: "))
     settings = {key: os.environ.get(key) for key in (
@@ -51,8 +54,10 @@ def main():
         "AUTHORIZE_SANDBOX_TRANSACTION_ID",
     )}
     missing = [key for key, value in settings.items() if not value]
-    if not token or missing:
-        parser.error("API token and all runtime settings are required. Missing: " + ", ".join(missing))
+    if not token:
+        parser.error("A PythonAnywhere API token is required.")
+    if not args.reload_only and missing:
+        parser.error("Missing runtime settings: " + ", ".join(missing))
     host = HOSTS[args.region]
     suffix = host.removeprefix("www.")
     domain = f"{args.username.lower()}.{suffix}"
@@ -70,6 +75,13 @@ def main():
             existing = None
         if existing and existing.get("webapp", {}).get("command") != command:
             parser.exit(1, "This domain already serves another app. Existing deployment was left alone.\n")
+        if args.reload_only:
+            if not existing:
+                parser.exit(1, "The Track 02 site does not exist on this account yet.\n")
+            call(v1, token, f"websites/{domain}/reload", "POST", b"")
+            print(f"Reload requested for https://{domain}/")
+            return
+
         put_file(v0, token, f"{remote}/settings.json", json.dumps(settings).encode())
         put_file(v0, token, f"{remote}/app.pyz", args.bundle.read_bytes())
         if existing:

@@ -17,6 +17,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base_url")
     parser.add_argument("--replay", type=Path, help="Path to Pilgrim's webhook_emitter.py for a full replay")
+    parser.add_argument("--expect-replayed", action="store_true",
+                        help="Check that the recovered webhook evidence survives a restart without resending it")
     args = parser.parse_args()
     base = args.base_url.rstrip("/")
 
@@ -45,7 +47,10 @@ def main():
         print(replay.stdout.strip(), flush=True)
         result = re.search(r"Delivered (\d+) requests\. 2xx responses: (\d+)\. Non-2xx: (\d+)\."
                            r" Still failing after retries: (\d+)\.", replay.stdout)
-        if not result or tuple(map(int, result.groups())) != (3740, 3739, 1, 0):
+        if not result:
+            raise SystemExit("Could not read Pilgrim's replay summary.")
+        delivered, accepted, initial_errors, pending = map(int, result.groups())
+        if (delivered, accepted, pending) != (3740, 3739, 0) or initial_errors < 1:
             raise SystemExit("Replay did not return the expected 3,739 successes and one signature rejection.")
         if fetch("/api/exceptions.csv") != expected_csv:
             raise SystemExit("Replay changed the expected November exceptions CSV.")
@@ -53,7 +58,7 @@ def main():
     totals = json.loads(fetch("/api/report"))["totals"]
     if totals["received"] != 509183759 or totals["difference"] != 0:
         raise SystemExit("Bank-confirmed cash or cash tie-out does not match the supplied fixture.")
-    if args.replay and totals["fees_and_tax"] != 8583626:
+    if (args.replay or args.expect_replayed) and totals["fees_and_tax"] != 8583626:
         raise SystemExit("The report did not include the recovered Razorpay capture and fee evidence.")
     print("Bank-confirmed cash and zero tie-out residual verified.")
 

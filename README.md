@@ -82,6 +82,8 @@ From the repo root, build a bundle outside the repo, set the three Authorize.net
 py deploy/build_release.py "path/to/02-payment-reconciliation/data" "../track02-release/app.pyz"
 py deploy/publish_pythonanywhere.py YOUR_USERNAME "../track02-release/app.pyz"
 py deploy/verify.py https://YOUR_USERNAME.pythonanywhere.com --replay "path/to/02-payment-reconciliation/data/webhook_emitter.py"
+py deploy/publish_pythonanywhere.py YOUR_USERNAME --reload-only
+py deploy/verify.py https://YOUR_USERNAME.pythonanywhere.com --expect-replayed
 ```
 
 Use `--region eu` for an EU account and verify the matching `eu.pythonanywhere.com` hostname. The script uses the [PythonAnywhere ASGI API](https://help.pythonanywhere.com/pages/ASGIAPI/) and refuses to overwrite another application on the account's domain. The [Beginner account has one web app with a one-month expiry](https://help.pythonanywhere.com/pages/FreeAccountsFeatures/).
