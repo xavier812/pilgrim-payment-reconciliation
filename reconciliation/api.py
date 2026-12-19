@@ -6,26 +6,33 @@ import os
 from pathlib import Path
 import sqlite3
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .csv_export import write_exceptions
 from .exceptions import read_snapshot, snapshot_exceptions
 from .totals import reconcile_totals
+from .webhooks import EventConflict, accept_event, parse_event, valid_signature
 
 
 DEFAULT_MONTH = date(2026, 11, 1)
 DEFAULT_CUTOFF = date(2026, 12, 9)
 WEB = Path(__file__).with_name("web")
 LOGGER = logging.getLogger(__name__)
+MAX_EVENT_BYTES = 16 * 1024
+
+
+def database_path():
+    return Path(os.environ.get("RECON_DB", "reconciliation.sqlite3")).resolve()
 
 
 def load_report(month, as_of):
     if month.day != 1 or as_of < month or month == date.max.replace(day=1):
         raise HTTPException(422, "Pick the first day of a reporting month and an evidence date on or after it.")
     end = date(month.year + (month.month == 12), month.month % 12 + 1, 1)
-    database = Path(os.environ.get("RECON_DB", "reconciliation.sqlite3")).resolve()
+    database = database_path()
     try:
         snapshot = read_snapshot(database.as_uri() + "?mode=ro", month, end, as_of)
     except sqlite3.Error as error:
@@ -74,3 +81,31 @@ def exceptions_csv(month: date = DEFAULT_MONTH, as_of: date = DEFAULT_CUTOFF):
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="exceptions.csv"'},
     )
+
+
+@app.post("/webhooks/payments")
+async def payments_webhook(request: Request):
+    """Verify and persist a signed Pilgrim gateway event before acknowledging it."""
+    secret = os.environ.get("PAYMENT_WEBHOOK_SECRET")
+    if not secret:
+        raise HTTPException(503, "Webhook secret is not configured.")
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > MAX_EVENT_BYTES:
+            raise HTTPException(413, "Event body is too large.")
+        body.extend(chunk)
+    payload = bytes(body)
+    if not valid_signature(secret, payload, request.headers.get("X-Signature")):
+        raise HTTPException(401, "Invalid event signature.")
+    try:
+        event = parse_event(payload, request.headers.get("X-Event-Id"))
+    except (ValueError, ArithmeticError, OverflowError, RecursionError):
+        raise HTTPException(422, "Invalid event payload or event ID.") from None
+    try:
+        inserted = await run_in_threadpool(accept_event, database_path(), event, payload)
+    except EventConflict:
+        raise HTTPException(409, "Event ID already exists with different content.") from None
+    except sqlite3.Error:
+        LOGGER.exception("Could not persist a verified payment event")
+        raise HTTPException(503, "Could not persist the event. Retry later.") from None
+    return {"status": "accepted" if inserted else "duplicate"}

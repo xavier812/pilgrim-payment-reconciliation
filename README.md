@@ -26,5 +26,18 @@ Open [the dashboard](http://127.0.0.1:8765/) and [API docs](http://127.0.0.1:876
 | --- | --- |
 | `GET /api/report?month=2026-11-01&as_of=2026-12-09` | Cash tie-out, signed breakdowns, and exceptions ranked by amount at stake. JSON amounts are integer paise. |
 | `GET /api/exceptions.csv?month=2026-11-01&as_of=2026-12-09` | Full challenge CSV in rupees. The dashboard's issue filters only change the table. |
+| `POST /webhooks/payments` | Authenticate and record a payment or refund event from Pilgrim's replay tool. |
+
+## Replay the supplied webhook events
+
+Set `PAYMENT_WEBHOOK_SECRET` in the same environment as the server before starting it. For a local throwaway session, PowerShell can generate it with `$env:PAYMENT_WEBHOOK_SECRET = [Guid]::NewGuid().ToString('N')`. Keep the production secret in the deployment's environment settings.
+
+Run the replay from a second shell with the same secret in its environment:
+
+```powershell
+py "path/to/02-payment-reconciliation/data/webhook_emitter.py" --url http://127.0.0.1:8765/webhooks/payments --secret $env:PAYMENT_WEBHOOK_SECRET
+```
+
+The replay intentionally includes one invalid signature and repeats some deliveries. Expect one non-2xx response and zero failures after retries. Re-importing the CSVs leaves the event journal in place. Use a separate DB file for a clean replay. The report at the same evidence date includes authenticated events and keeps bank-confirmed cash tied to the bank statement.
 
 See [BUILD_LOG.md](BUILD_LOG.md) for rule choices, verification, and remaining challenge work.

@@ -5,6 +5,8 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 import sqlite3
 
+from .webhooks import overlay_events
+
 
 @dataclass(frozen=True)
 class ExceptionRow:
@@ -211,6 +213,7 @@ def read_snapshot(database, start, end, cutoff):
         settlements = connection.execute("SELECT * FROM settlements WHERE paid_on BETWEEN ? AND ?", dates).fetchall()
         remittances = connection.execute("SELECT * FROM remittances WHERE paid_on BETWEEN ? AND ?", dates).fetchall()
         bank_lines = connection.execute("SELECT * FROM bank_lines WHERE posted_on BETWEEN ? AND ?", dates).fetchall()
+        payments, refunds = overlay_events(connection, payments, refunds, as_of)
     return Snapshot(orders, payments, refunds, chargebacks, settlements, remittances, bank_lines)
 
 
