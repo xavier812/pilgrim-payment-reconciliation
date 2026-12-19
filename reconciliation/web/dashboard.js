@@ -10,20 +10,47 @@ const money = paise => formatMoney.format(paise / 100);
 const readableIssue = value => value.toLowerCase().replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
 let findings = [];
 
-function breakdown(id, entries, emptyLabel) {
+function detailRows(id, entries) {
   const list = get(id);
   list.replaceChildren();
-  if (entries.length === 0) entries = [[emptyLabel, 0]];
   for (const [label, value] of entries) {
     const row = document.createElement("div");
     const term = document.createElement("dt");
     const amount = document.createElement("dd");
     row.className = "breakdown-row";
     term.textContent = label;
-    amount.textContent = money(value);
+    amount.textContent = value;
     row.append(term, amount);
     list.append(row);
   }
+}
+
+function breakdown(id, entries, emptyLabel) {
+  detailRows(id, entries.length ? entries.map(([label, value]) => [label, money(value)]) : [[emptyLabel, money(0)]]);
+}
+
+function openEvidence(issue) {
+  const evidence = issue.evidence;
+  const dateLabel = value => formatDate.format(new Date(value));
+  get("drawer-title").textContent = readableIssue(issue.issue_type);
+  get("drawer-period").textContent = `Evidence through ${dateLabel(evidence.as_of)} IST`;
+  detailRows("drawer-money", [
+    [evidence.expected_label, money(evidence.expected_paise)],
+    [evidence.observed_label, evidence.observed_paise === null ? "No matching record" : money(evidence.observed_paise)],
+    ["Amount at stake", money(issue.paise)],
+  ]);
+  detailRows("drawer-facts", [["Reference", evidence.reference], ...evidence.facts]);
+  const sources = get("drawer-sources");
+  sources.replaceChildren();
+  for (const source of evidence.sources) {
+    const item = document.createElement("li");
+    const file = document.createElement("code");
+    file.textContent = source.file;
+    item.append(file, document.createTextNode(source.detail));
+    sources.append(item);
+  }
+  get("drawer-next").textContent = evidence.next_step;
+  get("evidence-drawer").showModal();
 }
 
 function showIssues() {
@@ -52,6 +79,15 @@ function showIssues() {
       cell.textContent = value;
       cell.className = className;
       row.append(cell);
+    }
+    if (issue.evidence) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "secondary evidence-button";
+      button.textContent = "View evidence";
+      button.setAttribute("aria-haspopup", "dialog");
+      button.addEventListener("click", () => openEvidence(issue));
+      row.lastElementChild.append(button);
     }
     body.append(row);
   }

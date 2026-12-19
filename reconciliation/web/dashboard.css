@@ -56,6 +56,36 @@ tbody tr:nth-child(even) { background: #fbfcfb; }
 .money { text-align: right; white-space: nowrap; }
 td.ref { font-family: Consolas, monospace; font-size: .79rem; overflow-wrap: anywhere; }
 #count { color: var(--muted); font-size: .86rem; font-weight: 500; margin-left: 5px; }
+.secondary { color: var(--green); background: #fff; }
+.secondary:hover { background: #ecf2ee; }
+.evidence-button { display: block; margin-top: 8px; min-height: 32px; padding: 5px 9px; font-size: .8rem; }
+#evidence-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(510px, 100%);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: clamp(17px, 5vw, 30px);
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: #fff;
+  color: inherit;
+  overflow: auto;
+}
+#evidence-drawer::backdrop { background: #14292376; }
+.drawer-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.drawer-heading h2 { font-size: 1.55rem; }
+.drawer-heading p { color: var(--muted); margin-top: 5px; font-size: .9rem; }
+.drawer-section { margin-top: 22px; }
+.drawer-section dd { white-space: normal; text-align: right; overflow-wrap: anywhere; }
+#drawer-money .breakdown-row { padding: 10px 0; font-size: 1rem; }
+#drawer-money .breakdown-row:last-child dd { color: var(--green); font-weight: 750; }
+#drawer-sources { list-style: none; margin: 0; padding: 0; }
+#drawer-sources li { border-top: 1px solid var(--border); padding: 8px 0; font-size: .9rem; line-height: 1.5; }
+#drawer-sources code { display: block; color: var(--green); font-weight: 650; }
+.drawer-next { border-radius: 8px; background: #ecf2ee; padding: 12px; font-size: .9rem; line-height: 1.5; }
 
 @media (max-width: 900px) {
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }

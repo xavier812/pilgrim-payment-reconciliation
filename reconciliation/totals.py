@@ -108,10 +108,11 @@ def reconcile_totals(snapshot, start, end, cutoff):
 
     received = 0
     credits = bank_credits(snapshot.bank_lines)
-    for rail, reference, _, reported, paid_on in payout_batches(snapshot.settlements, snapshot.remittances):
-        bank_amount = sum(credits[(rail, reference)])
+    for batch in payout_batches(snapshot.settlements, snapshot.remittances):
+        reported = batch.reported
+        bank_amount = sum(row["credit"] for row in credits[(batch.rail, batch.reference)])
         received += bank_amount
-        if bank_amount == 0 and reported > 0 and paid_on == cutoff.isoformat():
+        if bank_amount == 0 and reported > 0 and batch.paid_on == cutoff.isoformat():
             transit["Reported payouts awaiting bank credit"] += reported
         elif bank_amount == 0 and reported < 0:
             gaps["Negative payout batches without linked bank movement"] += reported

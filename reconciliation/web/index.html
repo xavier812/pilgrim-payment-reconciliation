@@ -62,5 +62,27 @@
       </section>
     </div>
   </main>
+  <dialog id="evidence-drawer" aria-labelledby="drawer-title" aria-describedby="drawer-period">
+    <div class="drawer-heading">
+      <div>
+        <h2 id="drawer-title"></h2>
+        <p id="drawer-period"></p>
+      </div>
+      <form method="dialog"><button class="secondary" autofocus>Close</button></form>
+    </div>
+    <section class="drawer-section" aria-label="Amounts"><dl id="drawer-money"></dl></section>
+    <section class="drawer-section" aria-labelledby="drawer-facts-title">
+      <h3 id="drawer-facts-title">Match details</h3>
+      <dl id="drawer-facts"></dl>
+    </section>
+    <section class="drawer-section" aria-labelledby="drawer-sources-title">
+      <h3 id="drawer-sources-title">Source records</h3>
+      <ul id="drawer-sources"></ul>
+    </section>
+    <section class="drawer-section drawer-next" aria-labelledby="drawer-next-title">
+      <h3 id="drawer-next-title">Suggested next step</h3>
+      <p id="drawer-next"></p>
+    </section>
+  </dialog>
 </body>
 </html>

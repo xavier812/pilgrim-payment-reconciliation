@@ -134,3 +134,9 @@ SQLite read transaction
 - Verified the live dashboard in a browser at desktop and mobile sizes, including issue filters, evidence-date changes, and a CSV download identical to the committed file. The sandbox lookup confirmed Authorize.net transaction `120095952826`.
 - Used Pilgrim's seed-7 delivery plan and unmodified signing and send function with 12 concurrent requests to reduce network wait. All 3,739 valid deliveries were acknowledged. The forged request returned HTTP 401, and no deliveries needed retry. The resulting report kept bank-confirmed INR 5,091,837.59 and a zero residual.
 - Reloaded the hosted web worker without resending the journal. The report still included the recovered Razorpay fee evidence, and subsequent redeliveries of the first, middle, and last recorded events all returned `duplicate`. The dashboard, exact CSV and sandbox lookup also passed after the reload.
+
+## Milestone 11 · Exception evidence
+
+- Added read-only evidence for short bank credits, missing bank credits, and overdue COD remittances. The drawer shows the actual transfer or order reference, amounts, cutoff, relevant source files, and a suggested follow-up. Missing records are displayed as unavailable through the cutoff rather than as zero-valued transactions.
+- The bank evidence comes from the same matched credits and payout batches used in the cash tie-out. COD evidence shows delivery and the ten-day due date. Evidence is attached to the report JSON and leaves Pilgrim's five-column export intact.
+- After deploying and reloading on PythonAnywhere, checked the drawer data for the INR 250.00 Cashfree shortfall, the missing transfer, and all ten overdue COD orders. The live CSV matched the committed file byte for byte, replay evidence was retained, and the cash residual remained INR 0.00.

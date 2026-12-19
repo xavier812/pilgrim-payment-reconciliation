@@ -10,12 +10,42 @@ from .webhooks import overlay_events, sqlite_events
 
 
 @dataclass(frozen=True)
+class EvidenceSource:
+    file: str
+    detail: str
+
+
+@dataclass(frozen=True)
+class Evidence:
+    reference: str
+    as_of: str
+    expected_label: str
+    expected_paise: int
+    observed_label: str
+    observed_paise: int | None
+    facts: tuple[tuple[str, str], ...]
+    sources: tuple[EvidenceSource, ...]
+    next_step: str
+
+
+@dataclass(frozen=True)
 class ExceptionRow:
     issue_type: str
     order_id: str
     payment_id: str
     paise: int
     explanation: str
+    evidence: Evidence | None = None
+
+
+@dataclass(frozen=True)
+class PayoutBatch:
+    rail: str
+    reference: str
+    ids: tuple[str, ...]
+    reported: int
+    paid_on: str
+    rows: list
 
 
 @dataclass(frozen=True)
@@ -82,9 +112,18 @@ def order_exceptions(orders, payments, remittances, cutoff, start):
             continue
         rows = cod_by_order[(order_id,)]
         if not rows:
-            if order["delivered_on"] and overdue(order["delivered_on"], 10, cutoff):
+            if overdue(delivered, 10, cutoff):
+                due_on = (date.fromisoformat(delivered) + timedelta(days=10)).isoformat()
+                evidence = Evidence(
+                    order_id, cutoff.isoformat(), "Order COD total", expected, "Reported remittance", None,
+                    (("Delivered", delivered), ("Remittance due", due_on), ("Terms", "10 days after delivery")),
+                    (EvidenceSource("store_orders.csv", f"Delivered COD order {order_id}."),
+                     EvidenceSource("cod_remittances.csv", f"No matching row for {order_id} through this cutoff.")),
+                    "Ask the courier for the collection and remittance status using the order ID and delivery date.",
+                )
                 yield ExceptionRow("COD_REMITTANCE_MISSING", order_id, "", expected,
-                                   "The courier has reported no remittance more than ten days after delivery.")
+                                   "The courier has reported no remittance more than ten days after delivery.",
+                                   evidence)
             continue
         remitted = sum(row["amount"] for row in rows)
         if remitted < expected:
@@ -170,32 +209,62 @@ def bank_credits(bank_lines):
     for row in bank_lines:
         parts = row["narration"].split("/", 2)
         if len(parts) >= 2 and row["credit"] > 0:
-            credits[(parts[0].strip(), parts[1].strip())].append(row["credit"])
+            credits[(parts[0].strip(), parts[1].strip())].append(row)
     return credits
 
 
 def payout_batches(settlements, remittances):
     for rail, rows in (("NEFT", settlements), ("IMPS", remittances)):
         for (reference,), batch in group(rows, "reference").items():
-            ids = sorted({row["settlement_id"] for row in batch}) if rail == "NEFT" else [reference]
+            ids = tuple(sorted({row["settlement_id"] for row in batch})) if rail == "NEFT" else (reference,)
             reported = sum(row["amount"] - row["fee"] - row["tax"] for row in batch) if rail == "NEFT" else sum(
                 row["amount"] for row in batch
             )
-            yield rail, reference, ids[0], reported, max(row["paid_on"] for row in batch)
+            yield PayoutBatch(rail, reference, ids, reported, max(row["paid_on"] for row in batch), batch)
+
+
+def bank_evidence(batch, matches, received, cutoff):
+    if batch.rail == "NEFT":
+        sources = tuple(
+            EvidenceSource(f"{gateway}_settlements.csv",
+                           f"Settlement {', '.join(sorted({row['settlement_id'] for row in rows}))} "
+                           f"· {len(rows)} payout rows.")
+            for (gateway,), rows in sorted(group(batch.rows, "gateway").items())
+        )
+    else:
+        sources = (EvidenceSource("cod_remittances.csv",
+                                  f"Remittance {batch.reference} · {len(batch.rows)} payout rows."),)
+    bank_source = (
+        f"{len(matches)} matching credit {'entry' if len(matches) == 1 else 'entries'} for "
+        f"{batch.rail}/{batch.reference}."
+        if matches else f"No matching credit for {batch.rail}/{batch.reference} through this cutoff."
+    )
+    facts = [("Transfer rail", batch.rail), ("Reported payout date", batch.paid_on)]
+    if matches:
+        facts.append(("Bank posting dates", ", ".join(sorted({row["posted_on"] for row in matches}))))
+    return Evidence(
+        batch.reference, cutoff.isoformat(), "Reported net payout", batch.reported,
+        "Matched bank credit", received if matches else None, tuple(facts),
+        (*sources, EvidenceSource("bank_statement.csv", bank_source)),
+        "Ask the payout provider to trace the transfer using the reference and the bank statement.",
+    )
 
 
 def bank_exceptions(settlements, remittances, bank_lines, cutoff):
     credits = bank_credits(bank_lines)
-    for rail, reference, batch_id, reported, paid_on in payout_batches(settlements, remittances):
-        matches = credits[(rail, reference)]
-        received = sum(matches)
-        if reported > 0 and not matches and paid_on < cutoff.isoformat():
-            yield ExceptionRow("BANK_CREDIT_MISSING", "", batch_id, reported,
-                               f"Reported payout {reference} has no matching credit on the bank statement.")
-        elif matches and received != reported:
-            issue = "BANK_CREDIT_SHORT" if received < reported else "BANK_CREDIT_EXCESS"
-            yield ExceptionRow(issue, "", batch_id, abs(received - reported),
-                               f"Bank credits for {reference} differ from the reported net payout.")
+    for batch in payout_batches(settlements, remittances):
+        matches = credits[(batch.rail, batch.reference)]
+        received = sum(row["credit"] for row in matches)
+        if batch.reported > 0 and not matches and batch.paid_on < cutoff.isoformat():
+            yield ExceptionRow("BANK_CREDIT_MISSING", "", batch.ids[0], batch.reported,
+                               f"Reported payout {batch.reference} has no matching credit on the bank statement.",
+                               bank_evidence(batch, matches, received, cutoff))
+        elif matches and received != batch.reported:
+            short = received < batch.reported
+            issue = "BANK_CREDIT_SHORT" if short else "BANK_CREDIT_EXCESS"
+            yield ExceptionRow(issue, "", batch.ids[0], abs(received - batch.reported),
+                               f"Bank credits for {batch.reference} differ from the reported net payout.",
+                               bank_evidence(batch, matches, received, cutoff) if short else None)
 
 
 def read_snapshot(database, start, end, cutoff):

@@ -19,12 +19,12 @@ class ReconciliationTests(unittest.TestCase):
 
     def test_bank_reference_and_csv_contract(self):
         settlements = [
-            dict(settlement_id="batch", reference="UTR123", amount=50250, fee=200, tax=50,
+            dict(gateway="cashfree", settlement_id="batch", reference="UTR123", amount=50250, fee=200, tax=50,
                  paid_on="2026-11-28"),
         ]
         bank = [
-            dict(narration="NEFT/UTR123/GATEWAY", credit=25000),
-            dict(narration="NEFT/UTR999/GATEWAY", credit=50000),
+            dict(narration="NEFT/UTR123/GATEWAY", credit=25000, posted_on="2026-11-29"),
+            dict(narration="NEFT/UTR999/GATEWAY", credit=50000, posted_on="2026-11-29"),
         ]
         findings = list(bank_exceptions(settlements, [], bank, date(2026, 12, 9)))
         with tempfile.TemporaryDirectory() as folder:
@@ -34,6 +34,26 @@ class ReconciliationTests(unittest.TestCase):
                 header, row = csv.reader(file)
         self.assertEqual(header, ["issue_type", "order_id", "payment_id", "amount", "explanation"])
         self.assertEqual(row[:4], ["BANK_CREDIT_SHORT", "", "batch", "250.00"])
+        evidence = findings[0].evidence
+        self.assertEqual((evidence.reference, evidence.expected_paise, evidence.observed_paise),
+                         ("UTR123", 50000, 25000))
+        self.assertEqual([source.file for source in evidence.sources],
+                         ["cashfree_settlements.csv", "bank_statement.csv"])
+
+        missing, = bank_exceptions(settlements, [], bank[1:], date(2026, 12, 9))
+        self.assertEqual(missing.issue_type, "BANK_CREDIT_MISSING")
+        self.assertIsNone(missing.evidence.observed_paise)
+        self.assertIn("No matching credit", missing.evidence.sources[-1].detail)
+
+    def test_overdue_cod_evidence_shows_delivery_and_due_date(self):
+        order = dict(order_id="PG1", method="cod", amount=12500, delivery_status="delivered",
+                     delivered_on="2026-11-28")
+        start = date(2026, 11, 1)
+        self.assertEqual(list(order_exceptions([order], [], [], date(2026, 12, 8), start)), [])
+        issue, = order_exceptions([order], [], [], date(2026, 12, 9), start)
+        self.assertEqual(issue.issue_type, "COD_REMITTANCE_MISSING")
+        self.assertIn(("Remittance due", "2026-12-08"), issue.evidence.facts)
+        self.assertIsNone(issue.evidence.observed_paise)
 
     def test_missing_razorpay_capture_at_utc_boundary_is_unconfirmed(self):
         first = date(2026, 11, 1)
