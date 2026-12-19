@@ -2,6 +2,7 @@ from collections import defaultdict
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 import sqlite3
 
 
@@ -12,6 +13,17 @@ class ExceptionRow:
     payment_id: str
     paise: int
     explanation: str
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    orders: list
+    payments: list
+    refunds: list
+    chargebacks: list
+    settlements: list
+    remittances: list
+    bank_lines: list
 
 
 def group(rows, *columns):
@@ -61,7 +73,9 @@ def order_exceptions(orders, payments, remittances, cutoff, start):
                     yield ExceptionRow("DUPLICATE_PAYMENT", order_id, extra["payment_id"], extra["amount"],
                                        "Another successful payment already covers this order's primary charge.")
 
-        if order["method"] != "cod" or order["delivery_status"] != "delivered" or expected <= 0:
+        delivered = order["delivered_on"]
+        if (order["method"] != "cod" or order["delivery_status"] != "delivered" or expected <= 0
+                or not delivered or delivered > cutoff.isoformat()):
             continue
         rows = cod_by_order[(order_id,)]
         if not rows:
@@ -117,32 +131,71 @@ def entity_exceptions(orders, payments, refunds, settlements, start, end, cutoff
                                    f"The payout deductions do not reconcile to processed refund {refund['refund_id']}.")
 
 
-def bank_exceptions(settlements, remittances, bank_lines, cutoff):
+def chargeback_exceptions(chargebacks, payments, settlements, cutoff):
+    payment_orders = {(row["gateway"], row["payment_id"]): row["order_id"] for row in payments}
+    disputes = {(row["gateway"], row["dispute_id"]): row for row in chargebacks}
+    adjustments = group((row for row in settlements if row["kind"] == "adjustment"), "gateway", "entity_id")
+    for key in disputes.keys() | adjustments.keys():
+        dispute = disputes.get(key)
+        lines = adjustments.get(key, [])
+        recorded = -sum(row["amount"] - row["fee"] - row["tax"] for row in lines)
+        if dispute is None:
+            if recorded:
+                yield ExceptionRow("CHARGEBACK_UNKNOWN", "", lines[0]["settlement_id"], abs(recorded),
+                                   f"Payout adjustment {key[1]} has no corresponding dispute as of the evidence date.")
+            continue
+        payment_id = dispute["payment_id"]
+        order_id = payment_orders.get((dispute["gateway"], payment_id), "")
+        expected = dispute["amount"] if dispute["status"] in {"open", "lost"} else 0
+        if expected == recorded:
+            continue
+        if not lines and not overdue(dispute["observed_on"], 2, cutoff):
+            continue
+        if not expected:
+            issue = "CHARGEBACK_UNEXPECTED_DEDUCTION"
+        elif not lines:
+            issue = "CHARGEBACK_DEDUCTION_MISSING"
+        else:
+            issue = "CHARGEBACK_AMOUNT_MISMATCH"
+        yield ExceptionRow(issue, order_id, payment_id, abs(expected - recorded),
+                           f"Dispute {dispute['dispute_id']} expects INR {Decimal(expected).scaleb(-2):.2f} "
+                           f"in deductions but the payout lines show INR {Decimal(recorded).scaleb(-2):.2f}.")
+
+
+def bank_credits(bank_lines):
     credits = defaultdict(list)
     for row in bank_lines:
         parts = row["narration"].split("/", 2)
         if len(parts) >= 2 and row["credit"] > 0:
             credits[(parts[0].strip(), parts[1].strip())].append(row["credit"])
+    return credits
+
+
+def payout_batches(settlements, remittances):
     for rail, rows in (("NEFT", settlements), ("IMPS", remittances)):
         for (reference,), batch in group(rows, "reference").items():
             ids = sorted({row["settlement_id"] for row in batch}) if rail == "NEFT" else [reference]
             reported = sum(row["amount"] - row["fee"] - row["tax"] for row in batch) if rail == "NEFT" else sum(
                 row["amount"] for row in batch
             )
-            if reported <= 0:
-                continue
-            matches = credits[(rail, reference)]
-            received = sum(matches)
-            if not matches and max(row["paid_on"] for row in batch) < cutoff.isoformat():
-                yield ExceptionRow("BANK_CREDIT_MISSING", "", ids[0], reported,
-                                   f"Reported payout {reference} has no matching credit on the bank statement.")
-            elif matches and received != reported:
-                issue = "BANK_CREDIT_SHORT" if received < reported else "BANK_CREDIT_EXCESS"
-                yield ExceptionRow(issue, "", ids[0], abs(received - reported),
-                                   f"Bank credits for {reference} differ from the reported net payout.")
+            yield rail, reference, ids[0], reported, max(row["paid_on"] for row in batch)
 
 
-def find_exceptions(database, start, end, cutoff):
+def bank_exceptions(settlements, remittances, bank_lines, cutoff):
+    credits = bank_credits(bank_lines)
+    for rail, reference, batch_id, reported, paid_on in payout_batches(settlements, remittances):
+        matches = credits[(rail, reference)]
+        received = sum(matches)
+        if reported > 0 and not matches and paid_on < cutoff.isoformat():
+            yield ExceptionRow("BANK_CREDIT_MISSING", "", batch_id, reported,
+                               f"Reported payout {reference} has no matching credit on the bank statement.")
+        elif matches and received != reported:
+            issue = "BANK_CREDIT_SHORT" if received < reported else "BANK_CREDIT_EXCESS"
+            yield ExceptionRow(issue, "", batch_id, abs(received - reported),
+                               f"Bank credits for {reference} differ from the reported net payout.")
+
+
+def read_snapshot(database, start, end, cutoff):
     with closing(sqlite3.connect(database, uri=True)) as connection, connection:
         connection.row_factory = sqlite3.Row
         connection.execute("BEGIN")
@@ -153,13 +206,24 @@ def find_exceptions(database, start, end, cutoff):
         ).fetchall()
         payments = connection.execute("SELECT * FROM payments WHERE observed_on <= ?", (as_of,)).fetchall()
         refunds = connection.execute("SELECT * FROM refunds WHERE observed_on <= ?", (as_of,)).fetchall()
-        settlements = connection.execute("SELECT * FROM settlements WHERE paid_on <= ?", (as_of,)).fetchall()
-        remittances = connection.execute("SELECT * FROM remittances WHERE paid_on <= ?", (as_of,)).fetchall()
-        bank_lines = connection.execute("SELECT * FROM bank_lines WHERE posted_on <= ?", (as_of,)).fetchall()
+        chargebacks = connection.execute("SELECT * FROM chargebacks WHERE observed_on <= ?", (as_of,)).fetchall()
+        dates = (start.isoformat(), as_of)
+        settlements = connection.execute("SELECT * FROM settlements WHERE paid_on BETWEEN ? AND ?", dates).fetchall()
+        remittances = connection.execute("SELECT * FROM remittances WHERE paid_on BETWEEN ? AND ?", dates).fetchall()
+        bank_lines = connection.execute("SELECT * FROM bank_lines WHERE posted_on BETWEEN ? AND ?", dates).fetchall()
+    return Snapshot(orders, payments, refunds, chargebacks, settlements, remittances, bank_lines)
 
+
+def snapshot_exceptions(snapshot, start, end, cutoff):
     findings = [
-        *order_exceptions(orders, payments, remittances, cutoff, start),
-        *entity_exceptions(orders, payments, refunds, settlements, start, end, cutoff),
-        *bank_exceptions(settlements, remittances, bank_lines, cutoff),
+        *order_exceptions(snapshot.orders, snapshot.payments, snapshot.remittances, cutoff, start),
+        *entity_exceptions(snapshot.orders, snapshot.payments, snapshot.refunds, snapshot.settlements,
+                           start, end, cutoff),
+        *chargeback_exceptions(snapshot.chargebacks, snapshot.payments, snapshot.settlements, cutoff),
+        *bank_exceptions(snapshot.settlements, snapshot.remittances, snapshot.bank_lines, cutoff),
     ]
     return sorted(findings, key=lambda row: (-row.paise, row.issue_type, row.order_id, row.payment_id, row.explanation))
+
+
+def find_exceptions(database, start, end, cutoff):
+    return snapshot_exceptions(read_snapshot(database, start, end, cutoff), start, end, cutoff)
