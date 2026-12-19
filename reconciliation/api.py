@@ -8,12 +8,15 @@ import sqlite3
 
 from fastapi import FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
+
+from .authorize_net import fetch_test_transaction
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .csv_export import write_exceptions
 from .exceptions import read_snapshot, snapshot_exceptions
-from .razorpay import SandboxUnavailable, fetch_test_payment
+from .razorpay import fetch_test_payment
+from .sandbox import SandboxUnavailable
 from .totals import reconcile_totals
 from .webhooks import EventConflict, accept_event, parse_event, valid_signature
 
@@ -121,5 +124,18 @@ def razorpay_sandbox_payment():
         raise HTTPException(503, str(error)) from None
     return JSONResponse(
         {"provider": "razorpay", "mode": "test", **asdict(payment)},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/api/sandbox/authorize-net/payment")
+def authorize_net_sandbox_payment():
+    """Verify the configured payment against the official Authorize.net sandbox."""
+    try:
+        payment = fetch_test_transaction()
+    except SandboxUnavailable as error:
+        raise HTTPException(503, str(error)) from None
+    return JSONResponse(
+        {"provider": "authorize.net", "mode": "sandbox", **asdict(payment)},
         headers={"Cache-Control": "no-store"},
     )

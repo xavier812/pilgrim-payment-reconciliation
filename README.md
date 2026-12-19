@@ -40,7 +40,23 @@ py "path/to/02-payment-reconciliation/data/webhook_emitter.py" --url http://127.
 
 The replay intentionally includes one invalid signature and repeats some deliveries. Expect one non-2xx response and zero failures after retries. Re-importing the CSVs leaves the event journal in place. Use a separate DB file for a clean replay. The report at the same evidence date includes authenticated events and keeps bank-confirmed cash tied to the bank statement.
 
-## Razorpay Test Mode
+## Authorize.net Sandbox
+
+Use the shared demo merchant published in [Authorize.net's Hello World guide](https://developer.authorize.net/hello_world.html) to run this verification without signing up for a merchant account. The app only calls `getTransactionDetailsRequest` on the [official sandbox host](https://developer.authorize.net/api/reference/index.html#transaction-reporting-get-transaction-details). It never creates a charge through the verification endpoint.
+
+The tested demo transaction is `120095952826`. It was created using the provider's published test card for USD 1.00. Use that ID while it remains available, or run the Hello World sandbox charge example again and use the returned transaction ID.
+
+```powershell
+$env:AUTHORIZE_SANDBOX_LOGIN_ID = Read-Host "Authorize.net sandbox login ID"
+$demoKey = Read-Host "Authorize.net sandbox transaction key" -AsSecureString
+$env:AUTHORIZE_SANDBOX_TRANSACTION_KEY = [System.Net.NetworkCredential]::new("", $demoKey).Password
+Remove-Variable demoKey
+$env:AUTHORIZE_SANDBOX_TRANSACTION_ID = Read-Host "Authorize.net sandbox transaction ID"
+```
+
+Start the server from the same shell and open [the sandbox verification endpoint](http://127.0.0.1:8765/api/sandbox/authorize-net/payment). The response shows the provider's transaction ID, approval and capture status, and exact authorized amount. The result stays outside the INR reconciliation and its bank-confirmed total.
+
+## Optional Razorpay Test Mode
 
 In the [Razorpay Dashboard](https://dashboard.razorpay.com/), switch to Test Mode and use [Test Mode API keys](https://razorpay.com/docs/payments/dashboard/account-settings/api-keys/). Choose a payment from your test account's Payments list. Use a test checkout to create one if the list is empty. The IDs in the Pilgrim pack are fictional, so use a test payment ID from your own dashboard for this check.
 

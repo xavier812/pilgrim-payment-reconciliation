@@ -6,9 +6,7 @@ import json
 import os
 import re
 
-
-class SandboxUnavailable(Exception):
-    """Razorpay Test Mode is unconfigured or could not produce usable evidence."""
+from .sandbox import SandboxUnavailable
 
 
 @dataclass(frozen=True)

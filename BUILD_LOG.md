@@ -80,3 +80,9 @@ SQLite read transaction
 - Added a server-side read-only lookup for one configured Razorpay test payment. It calls the official Payments API over HTTPS with test credentials from the server environment. The endpoint returns a small set of fields needed for payment verification. It has no arbitrary merchant payment lookup or write actions.
 - The real sandbox and the fictional Pilgrim snapshot have separate identities. A Razorpay test response demonstrates payment evidence and provider connectivity. It does not establish a settlement or change the challenge's bank-confirmed total.
 - Tested the outbound request contract, timeout configuration, field allowlist, and rejection of Live Mode credentials without making a request. An authenticated real lookup still requires a Razorpay Test Mode account, credentials, and a test payment. Cost so far remains zero API spend on the local replay.
+
+## Milestone 6 · Verified payment in Authorize.net Sandbox
+
+- Razorpay onboarding asked for PAN verification. Authorize.net's official Hello World merchant let us create a sample payment without merchant onboarding. Used the developer guide's public demo credentials as runtime configuration and sent the documented test-card charge only to `apitest.authorize.net`.
+- Created sandbox transaction `120095952826` for USD 1.00. The app's read-only lookup called `getTransactionDetailsRequest` for that exact ID and confirmed the provider reported it approved and captured pending settlement. The lookup returns payment evidence without importing a foreign-currency demo payment into the fictional INR data.
+- Kept the checkout action outside the app. The app's endpoint can fetch just the one configured transaction, returns only reconciliation fields, and distinguishes capture from settlement. No API credentials are tracked in Git.
