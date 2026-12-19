@@ -2,31 +2,11 @@ import argparse
 import csv
 import sqlite3
 from datetime import date
-from decimal import Decimal
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
+from .csv_export import export_csv
 from .exceptions import find_exceptions
 from .import_csv import import_snapshot
-
-
-def export_csv(destination, findings):
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(
-        mode="w", newline="", encoding="utf-8", dir=destination.parent, delete=False,
-    ) as file:
-        staged_file = Path(file.name)
-        try:
-            writer = csv.writer(file)
-            writer.writerow(("issue_type", "order_id", "payment_id", "amount", "explanation"))
-            for issue in findings:
-                amount = format(Decimal(issue.paise).scaleb(-2), ".2f")
-                writer.writerow((issue.issue_type, issue.order_id, issue.payment_id, amount, issue.explanation))
-            file.close()
-            staged_file.replace(destination)
-        finally:
-            file.close()
-            staged_file.unlink(missing_ok=True)
 
 
 def main():

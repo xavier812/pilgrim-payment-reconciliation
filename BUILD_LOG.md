@@ -46,3 +46,23 @@ The local import/export runs with Python and SQLite and incurs zero API spend. E
 - The monthly store cohort uses its own dates. The payout and bank stages follow **all supplied payout references dated from the start of that month through the evidence date**, including batches that combine multiple orders. This keeps whole bank transfers intact. Out-of-cohort captures and payout lines appear separately in the bridge. Unmatched bank lines are outside the bank-confirmed total until their reference can be attributed. Negative payout batches without linked bank movement are shown as a separate signed difference.
 - Of the disputes known by 9 December, all three required deductions reconcile and the won dispute has no adjustment. The November exception export therefore still has 52 rows. On the supplied snapshot, net expected is INR 5,359,590.90, bank-confirmed is INR 5,091,837.59, in transit is INR 185,327.35 and explained difference is INR 82,425.96, leaving INR 0.00.
 - A synthetic regression combines an order shortfall, a payout shortfall, a bank shortfall, and a correctly deducted chargeback in one case. It verifies that each gap is counted once and that the chargeback lowers net expected only once. Separate checks cover missing and unexpected deductions and COD aging.
+
+## Milestone 3 · Reporting API and dashboard
+
+```text
+SQLite read transaction
+          |
+          +-- Cash totals and signed movements
+          +-- Chargeback, payment, COD and bank findings
+                          |
+                          v
+             FastAPI JSON and CSV endpoints
+                          |
+                          v
+             Dashboard and full CSV download
+```
+
+- The report derives its totals and findings from the same SQLite snapshot on every request. The CLI and HTTP download share a CSV writer. Serving the dashboard and API from one process keeps the reviewer setup small and keeps calculations on the server.
+- The dashboard separates the signed cash bridge from the positive amounts at stake. Finance can check the evidence date, search by order or payout reference, and filter by issue type while keeping the full monthly export available.
+- Verified all seven Python tests, the JSON totals and CSV bytes against the supplied snapshot, and desktop and mobile layouts in Edge. The browser check exercised issue filters, evidence-date changes, and the CSV download.
+- The API serves the supplied fixture locally. The dashboard and API currently cover read-only monthly reporting. Signed webhook replay, an actual third-party sandbox HTTP integration, durable deployment and the recording remain challenge work.

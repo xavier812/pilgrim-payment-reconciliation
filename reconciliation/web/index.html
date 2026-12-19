@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payment reconciliation</title>
+  <link rel="stylesheet" href="/assets/dashboard.css">
+  <script src="/assets/dashboard.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <div>
+        <h1>Payment reconciliation</h1>
+        <p class="subtitle" id="period">Monthly cash position and exceptions</p>
+      </div>
+      <a class="download" id="download" hidden>Download exceptions CSV</a>
+    </header>
+
+    <form id="period-form" class="controls">
+      <label>Reporting month <input type="month" id="month" value="2026-11" required></label>
+      <label>Evidence through (IST) <input type="date" id="cutoff" value="2026-12-09" required></label>
+      <button id="run">Run report</button>
+    </form>
+    <p id="notice" role="status" aria-live="polite"></p>
+
+    <div id="report" hidden>
+      <section class="metrics" aria-label="Cash totals">
+        <article><h2>Net expected</h2><p id="expected"></p></article>
+        <article><h2>Bank confirmed</h2><p id="received"></p></article>
+        <article><h2>In transit</h2><p id="in-transit"></p></article>
+        <article><h2>Explained difference</h2><p id="explained"></p></article>
+      </section>
+      <section class="panel bridge" aria-labelledby="bridge-title">
+        <div class="section-heading">
+          <h2 id="bridge-title">Cash tie-out</h2>
+          <span id="balance" class="balance"></span>
+        </div>
+        <div class="breakdowns">
+          <div><h3>Net expected calculation</h3><dl id="expected-breakdown"></dl></div>
+          <div><h3>In transit</h3><dl id="transit-breakdown"></dl></div>
+          <div><h3>Explained difference</h3><dl id="exception-breakdown"></dl></div>
+        </div>
+        <p class="note">Signed differences show shortages as positive and offsets as negative. One amount can appear in multiple review findings, so use the cash tie-out for totals.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="exceptions-title">
+        <div class="section-heading">
+          <h2 id="exceptions-title">Exceptions <span id="count"></span></h2>
+          <div class="filters">
+            <label>Issue type <select id="issue-type"><option value="">All types</option></select></label>
+            <label>Find an identifier <input type="search" id="search" placeholder="Order, payment, or batch"></label>
+          </div>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Reconciliation exceptions">
+          <table>
+            <thead><tr><th scope="col">Issue</th><th scope="col">Order</th><th scope="col">Reference</th><th class="money" scope="col">At stake</th><th scope="col">Evidence</th></tr></thead>
+            <tbody id="issues"></tbody>
+          </table>
+        </div>
+        <p id="empty-issues" class="note" hidden>No exceptions match these filters.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
