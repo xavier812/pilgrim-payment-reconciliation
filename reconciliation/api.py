@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .csv_export import write_exceptions
 from .exceptions import read_snapshot, snapshot_exceptions
+from .postgres_events import JournalUnavailable, accept_postgres_event, journal_url
 from .razorpay import fetch_test_payment
 from .sandbox import SandboxUnavailable
 from .totals import reconcile_totals
@@ -39,7 +40,7 @@ def load_report(month, as_of):
     database = database_path()
     try:
         snapshot = read_snapshot(database.as_uri() + "?mode=ro", month, end, as_of)
-    except sqlite3.Error as error:
+    except (sqlite3.Error, JournalUnavailable) as error:
         LOGGER.exception("Could not read the reconciliation database")
         raise HTTPException(503, "The reporting database is unavailable. Import the Track 02 CSVs first.") from error
 
@@ -106,10 +107,14 @@ async def payments_webhook(request: Request):
     except (ValueError, ArithmeticError, OverflowError, RecursionError):
         raise HTTPException(422, "Invalid event payload or event ID.") from None
     try:
-        inserted = await run_in_threadpool(accept_event, database_path(), event, payload)
+        url = journal_url()
+        if url:
+            inserted = await run_in_threadpool(accept_postgres_event, url, event, payload)
+        else:
+            inserted = await run_in_threadpool(accept_event, database_path(), event, payload)
     except EventConflict:
         raise HTTPException(409, "Event ID already exists with different content.") from None
-    except sqlite3.Error:
+    except (sqlite3.Error, JournalUnavailable):
         LOGGER.exception("Could not persist a verified payment event")
         raise HTTPException(503, "Could not persist the event. Retry later.") from None
     return {"status": "accepted" if inserted else "duplicate"}

@@ -5,7 +5,8 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 import sqlite3
 
-from .webhooks import overlay_events
+from .postgres_events import journal_url, postgres_events
+from .webhooks import overlay_events, sqlite_events
 
 
 @dataclass(frozen=True)
@@ -213,7 +214,9 @@ def read_snapshot(database, start, end, cutoff):
         settlements = connection.execute("SELECT * FROM settlements WHERE paid_on BETWEEN ? AND ?", dates).fetchall()
         remittances = connection.execute("SELECT * FROM remittances WHERE paid_on BETWEEN ? AND ?", dates).fetchall()
         bank_lines = connection.execute("SELECT * FROM bank_lines WHERE posted_on BETWEEN ? AND ?", dates).fetchall()
-        payments, refunds = overlay_events(connection, payments, refunds, as_of)
+        url = journal_url()
+        events = postgres_events(url, as_of) if url else sqlite_events(connection, as_of)
+        payments, refunds = overlay_events(connection, payments, refunds, as_of, events)
     return Snapshot(orders, payments, refunds, chargebacks, settlements, remittances, bank_lines)
 
 

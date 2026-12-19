@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS payment_events (
     payment_id TEXT NOT NULL,
     order_id TEXT NOT NULL,
     refund_id TEXT NOT NULL,
-    amount INTEGER NOT NULL,
+    amount BIGINT NOT NULL,
     occurred_at TEXT NOT NULL,
     observed_on TEXT NOT NULL,
     body BLOB NOT NULL
@@ -115,19 +115,22 @@ def accept_event(database, event, body):
     return True
 
 
-def preferred_events(connection, as_of):
+def sqlite_events(connection, as_of):
     table = connection.execute(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'payment_events'",
     ).fetchone()
     if not table:
-        return {}
-    rows = connection.execute(
+        return []
+    return connection.execute(
         """SELECT event_id, gateway, kind, status, payment_id, order_id, refund_id, amount, occurred_at,
                   observed_on
            FROM payment_events WHERE observed_on <= ?
            ORDER BY (status = 'failed'), occurred_at DESC, event_id DESC""",
         (as_of,),
-    )
+    ).fetchall()
+
+
+def preferred_events(rows):
     preferred = {}
     for row in rows:
         key = (row["gateway"], row["kind"], row["refund_id"] or row["payment_id"])
@@ -135,8 +138,8 @@ def preferred_events(connection, as_of):
     return preferred
 
 
-def overlay_events(connection, payments, refunds, as_of):
-    events = preferred_events(connection, as_of)
+def overlay_events(connection, payments, refunds, as_of, rows):
+    events = preferred_events(rows)
     if not events:
         return payments, refunds
     payments_by_id = {(row["gateway"], row["payment_id"]): row for row in payments}
