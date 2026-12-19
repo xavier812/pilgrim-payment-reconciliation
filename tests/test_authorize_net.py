@@ -12,11 +12,10 @@ class AuthorizeNetTests(TestCase):
         "AUTHORIZE_SANDBOX_TRANSACTION_KEY": "fixture-key",
         "AUTHORIZE_SANDBOX_TRANSACTION_ID": "123",
     })
-    @patch("reconciliation.authorize_net.HTTPSConnection")
+    @patch("reconciliation.authorize_net.build_opener")
     def test_verifies_the_configured_transaction_on_the_sandbox_host(self, transport):
-        connection = transport.return_value
-        response = connection.getresponse.return_value
-        response.status = 200
+        opener = transport.return_value
+        response = opener.open.return_value.__enter__.return_value
         record = {"transId": "123", "transactionStatus": "capturedPendingSettlement",
                   "responseCode": 1, "authAmount": 1.01, "customer": {"email": "fixture"}}
 
@@ -25,9 +24,12 @@ class AuthorizeNetTests(TestCase):
 
         response.read.return_value = provider_body()
         transaction = fetch_test_transaction()
-        transport.assert_called_once_with("apitest.authorize.net", timeout=8)
-        self.assertEqual(connection.request.call_args.args, ("POST", "/xml/v1/request.api"))
-        body = json.loads(connection.request.call_args.kwargs["body"])
+        transport.assert_called_once()
+        request, = opener.open.call_args.args
+        self.assertEqual(opener.open.call_args.kwargs["timeout"], 8)
+        self.assertEqual(request.full_url, "https://apitest.authorize.net/xml/v1/request.api")
+        self.assertEqual(request.get_method(), "POST")
+        body = json.loads(request.data)
         self.assertEqual(list(body), ["getTransactionDetailsRequest"])
         self.assertEqual(body["getTransactionDetailsRequest"]["transId"], "123")
         self.assertEqual(transaction.authorized_amount, "1.01")

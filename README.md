@@ -72,4 +72,18 @@ $env:RAZORPAY_TEST_PAYMENT_ID = Read-Host "Razorpay Test Mode payment ID"
 
 Start the server from the same shell and open [the sandbox lookup](http://127.0.0.1:8765/api/sandbox/razorpay/payment). The app uses Razorpay's [Fetch a Payment With ID](https://razorpay.com/docs/api/payments/fetch-with-id) endpoint and returns only payment status and reconciliation fields. A captured sandbox payment demonstrates provider connectivity. The result is kept separate from Pilgrim's fictional reporting dataset. No test keys or payment IDs are needed to run the core dashboard.
 
+## Deploy the reviewer app
+
+The PythonAnywhere release bundles the app and a fresh SQLite seed built from the fictional CSVs. It keeps the writable SQLite database and webhook journal in the account's home storage beside the releases. An update reuses the same database. Neither the raw challenge files nor the server configuration is committed to Git.
+
+From the repo root, build a bundle outside the repo, set the three Authorize.net variables above, and generate a deployment-only `PAYMENT_WEBHOOK_SECRET`. The publish script prompts locally for the [PythonAnywhere API token](https://help.pythonanywhere.com/pages/GettingYourAPIToken/) unless `PYTHONANYWHERE_API_TOKEN` is already set.
+
+```powershell
+py deploy/build_release.py "path/to/02-payment-reconciliation/data" "../track02-release/app.pyz"
+py deploy/publish_pythonanywhere.py YOUR_USERNAME "../track02-release/app.pyz"
+py deploy/verify.py https://YOUR_USERNAME.pythonanywhere.com --replay "path/to/02-payment-reconciliation/data/webhook_emitter.py"
+```
+
+Use `--region eu` for an EU account and verify the matching `eu.pythonanywhere.com` hostname. The script uses the [PythonAnywhere ASGI API](https://help.pythonanywhere.com/pages/ASGIAPI/) and refuses to overwrite another application on the account's domain. The [Beginner account has one web app with a one-month expiry](https://help.pythonanywhere.com/pages/FreeAccountsFeatures/).
+
 See [BUILD_LOG.md](BUILD_LOG.md) for rule choices, verification, and remaining challenge work.

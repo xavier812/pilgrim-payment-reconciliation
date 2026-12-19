@@ -1,12 +1,17 @@
-from contextlib import closing
 from dataclasses import dataclass
 from decimal import Decimal
-from http.client import HTTPSConnection, HTTPException
 import json
 import os
 import re
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .sandbox import SandboxUnavailable
+
+
+class NoRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 @dataclass(frozen=True)
@@ -28,16 +33,16 @@ def fetch_test_transaction():
         "merchantAuthentication": {"name": login_id, "transactionKey": transaction_key},
         "transId": transaction_id,
     }}).encode("utf-8")
+    request = Request("https://apitest.authorize.net/xml/v1/request.api", data=body, headers={
+        "Content-Type": "application/json", "Accept": "application/json",
+    })
     try:
-        with closing(HTTPSConnection("apitest.authorize.net", timeout=8)) as connection:
-            connection.request("POST", "/xml/v1/request.api", body=body, headers={
-                "Content-Type": "application/json", "Accept": "application/json",
-            })
-            with closing(connection.getresponse()) as response:
-                if response.status != 200:
-                    raise SandboxUnavailable(f"Authorize.net Sandbox returned HTTP {response.status}.")
-                raw = response.read(32_769)
-    except (OSError, HTTPException) as error:
+        # urllib honors the HTTPS proxy supplied on PythonAnywhere's free tier.
+        with build_opener(NoRedirects()).open(request, timeout=8) as response:
+            raw = response.read(32_769)
+    except HTTPError as error:
+        raise SandboxUnavailable(f"Authorize.net Sandbox returned HTTP {error.code}.") from error
+    except (OSError, URLError) as error:
         raise SandboxUnavailable("Could not reach Authorize.net Sandbox. Try again shortly.") from error
     if len(raw) > 32_768:
         raise SandboxUnavailable("Authorize.net returned an unexpectedly large transaction response.")
