@@ -8,11 +8,12 @@ import sqlite3
 
 from fastapi import FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .csv_export import write_exceptions
 from .exceptions import read_snapshot, snapshot_exceptions
+from .razorpay import SandboxUnavailable, fetch_test_payment
 from .totals import reconcile_totals
 from .webhooks import EventConflict, accept_event, parse_event, valid_signature
 
@@ -109,3 +110,16 @@ async def payments_webhook(request: Request):
         LOGGER.exception("Could not persist a verified payment event")
         raise HTTPException(503, "Could not persist the event. Retry later.") from None
     return {"status": "accepted" if inserted else "duplicate"}
+
+
+@app.get("/api/sandbox/razorpay/payment")
+def razorpay_sandbox_payment():
+    """Fetch the configured INR payment from Razorpay Test Mode."""
+    try:
+        payment = fetch_test_payment()
+    except SandboxUnavailable as error:
+        raise HTTPException(503, str(error)) from None
+    return JSONResponse(
+        {"provider": "razorpay", "mode": "test", **asdict(payment)},
+        headers={"Cache-Control": "no-store"},
+    )

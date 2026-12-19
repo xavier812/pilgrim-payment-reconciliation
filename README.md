@@ -40,4 +40,20 @@ py "path/to/02-payment-reconciliation/data/webhook_emitter.py" --url http://127.
 
 The replay intentionally includes one invalid signature and repeats some deliveries. Expect one non-2xx response and zero failures after retries. Re-importing the CSVs leaves the event journal in place. Use a separate DB file for a clean replay. The report at the same evidence date includes authenticated events and keeps bank-confirmed cash tied to the bank statement.
 
+## Razorpay Test Mode
+
+In the [Razorpay Dashboard](https://dashboard.razorpay.com/), switch to Test Mode and use [Test Mode API keys](https://razorpay.com/docs/payments/dashboard/account-settings/api-keys/). Choose a payment from your test account's Payments list. Use a test checkout to create one if the list is empty. The IDs in the Pilgrim pack are fictional, so use a test payment ID from your own dashboard for this check.
+
+Set the credentials in the app server's environment. This example keeps the secret out of the command history:
+
+```powershell
+$env:RAZORPAY_KEY_ID = Read-Host "Razorpay Test Mode key ID"
+$testSecret = Read-Host "Razorpay Test Mode key secret" -AsSecureString
+$env:RAZORPAY_KEY_SECRET = [System.Net.NetworkCredential]::new("", $testSecret).Password
+Remove-Variable testSecret
+$env:RAZORPAY_TEST_PAYMENT_ID = Read-Host "Razorpay Test Mode payment ID"
+```
+
+Start the server from the same shell and open [the sandbox lookup](http://127.0.0.1:8765/api/sandbox/razorpay/payment). The app uses Razorpay's [Fetch a Payment With ID](https://razorpay.com/docs/api/payments/fetch-with-id) endpoint and returns only payment status and reconciliation fields. A captured sandbox payment demonstrates provider connectivity. The result is kept separate from Pilgrim's fictional reporting dataset. No test keys or payment IDs are needed to run the core dashboard.
+
 See [BUILD_LOG.md](BUILD_LOG.md) for rule choices, verification, and remaining challenge work.
