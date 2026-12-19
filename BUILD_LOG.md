@@ -1,5 +1,27 @@
 # Build log
 
+## Submission snapshot
+
+Finance needs to explain what happened to the money on each order. The app compares store orders, gateway payments and adjustments, courier remittances, and bank credits. It shows where a difference arose and gives the reviewer a ranked file of exceptions to investigate.
+
+```text
+Supplied CSVs -> validated SQLite snapshot ------+
+                                                 +-> cash tie-out and exception rules
+Signed webhook -> durable SQLite event journal --+                 |
+                                                                  v
+                                                    HTTPS dashboard, JSON and CSV
+
+Authorize.net demo sandbox -> separate read-only payment lookup
+```
+
+- **Reviewer app.** [Live dashboard](https://xavierroy812.pythonanywhere.com/), [exceptions download](https://xavierroy812.pythonanywhere.com/api/exceptions.csv) and [sandbox proof](https://xavierroy812.pythonanywhere.com/api/sandbox/authorize-net/payment). The required export is also checked in at `output/exceptions.csv`.
+- **Verified November results.** Evidence through 9 December 2026, after replay. The 52 findings accompany INR 5,359,029.56 expected, INR 5,091,837.59 bank-confirmed, INR 185,327.35 in transit and INR 81,864.62 explained, with INR 0.00 remaining. The CSV, dashboard and sandbox lookup were rechecked against the live link before submission.
+- **AI tools and corrections.** Codex assisted with implementation, tests, deployment and draft documentation. The first CSV-only approach treated the Razorpay export as if its month lined up with the store. Comparing the timestamps exposed the UTC/IST boundary, and verified replay evidence recovered 22 missing captures. The first PythonAnywhere startup used the executable reported by uWSGI and failed. The private error log identified the mistake, so deployment now uses the matching Python binary and a synchronous WSGI entry point.
+- **Remaining limitations.** The live deployment serves one imported report snapshot, with a CLI for replacing it. The settlement aging windows are assumptions where the brief does not give a contract. A webhook-only capture uses provisional zero fees until settlement evidence is available. Coverage was checked using the supplied evidence and tests, with the official answer key unavailable. Next steps would be side-by-side monthly imports and source-row drill-down for exception evidence.
+- **Running cost.** The verified setup costs INR 0 per month under the PythonAnywhere Beginner allowance, INR 0 for the supplied replay, and INR 0 for the Authorize.net demo lookup. The free hosting slot expires on 19 January 2027 unless extended in the Web tab.
+
+The milestones below record decisions and results as they stood at each stage.
+
 ## Milestone 1 · Monthly import and exceptions export
 
 The finance team needs to follow an order's money from checkout to the bank and find the differences that need action before month-end. This milestone establishes the monthly data and exception rules.
