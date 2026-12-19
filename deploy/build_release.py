@@ -27,7 +27,8 @@ def main():
                         "import", str(args.data.resolve())], cwd=ROOT, check=True)
         archive_path = Path(staging) / "release.pyz"
         with ZipFile(archive_path, "w", compression=ZIP_DEFLATED) as archive:
-            archive.write(ROOT / "deploy" / "bootstrap.py", "__main__.py")
+            archive.writestr("__main__.py", "from _track02_bootstrap import main\nmain()\n")
+            archive.write(ROOT / "deploy" / "bootstrap.py", "_track02_bootstrap.py")
             archive.write(ROOT / "requirements.txt", "requirements.txt")
             archive.write(database, "seed.sqlite3")
             for file in (ROOT / "reconciliation").rglob("*"):

@@ -11,8 +11,8 @@ import tempfile
 import zipfile
 
 
-def main():
-    bundle = Path(sys.argv[0]).resolve()
+def prepare(bundle):
+    bundle = bundle.resolve()
     root = bundle.parent
     with bundle.open("rb") as source:
         version = hashlib.file_digest(source, "sha256").hexdigest()[:16]
@@ -41,7 +41,8 @@ def main():
     python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     installed = venv / ".installed"
     if not installed.exists():
-        subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
+        versioned_python = shutil.which(f"python{sys.version_info.major}.{sys.version_info.minor}")
+        subprocess.run([versioned_python or sys.executable, "-m", "venv", str(venv)], check=True)
         subprocess.run([str(python), "-m", "pip", "install", "--disable-pip-version-check",
                         "--no-cache-dir", "-r", str(requirements)], check=True)
         installed.touch()
@@ -52,6 +53,11 @@ def main():
         settings.chmod(0o600)
         env.update(json.loads(settings.read_text(encoding="utf-8")))
     env["RECON_DB"] = str(database)
+    return release, venv, python, env
+
+
+def main():
+    release, _, python, env = prepare(Path(sys.argv[0]))
     os.chdir(release)
     os.execve(python, [str(python), "-m", "uvicorn", "reconciliation.api:app", *sys.argv[1:]], env)
 

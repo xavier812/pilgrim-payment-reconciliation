@@ -76,6 +76,10 @@ Start the server from the same shell and open [the sandbox lookup](http://127.0.
 
 The PythonAnywhere release bundles the app and a fresh SQLite seed built from the fictional CSVs. It keeps the writable SQLite database and webhook journal in the account's home storage beside the releases. An update reuses the same database. Neither the raw challenge files nor the server configuration is committed to Git.
 
+The live Beginner deployment is [xavierroy812.pythonanywhere.com](https://xavierroy812.pythonanywhere.com/). Its Web tab uses manual Python 3.12 WSGI configuration because the free worker does not support threads. Upload the archive as `~/pilgrim-track02/track02-release.pyz`, place the webhook and Authorize.net settings in a private `settings.json` beside it, and install `deploy/pythonanywhere_wsgi.py` as the site's WSGI file. Use **Reload** in the Web tab after replacing the release. The WSGI adapter and local FastAPI server share the same report, CSV, signature verification and storage logic.
+
+The separate API-based ASGI recipe below is for accounts using PythonAnywhere's ASGI beta.
+
 From the repo root, build a bundle outside the repo, set the three Authorize.net variables above, and generate a deployment-only `PAYMENT_WEBHOOK_SECRET`. The publish script prompts locally for the [PythonAnywhere API token](https://help.pythonanywhere.com/pages/GettingYourAPIToken/) unless `PYTHONANYWHERE_API_TOKEN` is already set.
 
 ```powershell

@@ -91,27 +91,32 @@ def exceptions_csv(month: date = DEFAULT_MONTH, as_of: date = DEFAULT_CUTOFF):
 @app.post("/webhooks/payments")
 async def payments_webhook(request: Request):
     """Verify and persist a signed Pilgrim gateway event before acknowledging it."""
-    secret = os.environ.get("PAYMENT_WEBHOOK_SECRET")
-    if not secret:
-        raise HTTPException(503, "Webhook secret is not configured.")
     body = bytearray()
     async for chunk in request.stream():
         if len(body) + len(chunk) > MAX_EVENT_BYTES:
             raise HTTPException(413, "Event body is too large.")
         body.extend(chunk)
-    payload = bytes(body)
-    if not valid_signature(secret, payload, request.headers.get("X-Signature")):
+    return await run_in_threadpool(
+        persist_webhook, bytes(body), request.headers.get("X-Signature"), request.headers.get("X-Event-Id"),
+    )
+
+
+def persist_webhook(payload, signature, event_id):
+    secret = os.environ.get("PAYMENT_WEBHOOK_SECRET")
+    if not secret:
+        raise HTTPException(503, "Webhook secret is not configured.")
+    if not valid_signature(secret, payload, signature):
         raise HTTPException(401, "Invalid event signature.")
     try:
-        event = parse_event(payload, request.headers.get("X-Event-Id"))
+        event = parse_event(payload, event_id)
     except (ValueError, ArithmeticError, OverflowError, RecursionError):
         raise HTTPException(422, "Invalid event payload or event ID.") from None
     try:
         url = journal_url()
         if url:
-            inserted = await run_in_threadpool(accept_postgres_event, url, event, payload)
+            inserted = accept_postgres_event(url, event, payload)
         else:
-            inserted = await run_in_threadpool(accept_event, database_path(), event, payload)
+            inserted = accept_event(database_path(), event, payload)
     except EventConflict:
         raise HTTPException(409, "Event ID already exists with different content.") from None
     except (sqlite3.Error, JournalUnavailable):

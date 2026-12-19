@@ -104,3 +104,8 @@ SQLite read transaction
 
 - Added a reload operation scoped to the known Track 02 site and a verifier that checks for replayed evidence without resending any events. This distinguishes a durable journal from one that only appears populated because the test just replayed it.
 - Built the current release, copied the replayed SQLite database using SQLite's backup API, and successfully ran two independent local app processes against it. Each retained the recovered Razorpay fee evidence, the exact exceptions CSV, the Authorize.net lookup, and the zero cash residual. PythonAnywhere deployment and its separate live reload test await authenticated account access.
+
+## Milestone 10 · PythonAnywhere Beginner hosting
+
+- Created the free Python 3.12 web slot and deployed the app through manual WSGI configuration. The initial startup failed because uWSGI exposed its own executable in `sys.executable`. Used the matching versioned Python binary for the virtual environment and a synchronous entry point because PythonAnywhere's WSGI workers do not support threads.
+- The WSGI and ASGI entry points share the reconciliation and webhook persistence functions. The release seeds SQLite once and leaves the existing database in the user's persistent home directory across code uploads or worker reloads. The HTTPS app is at https://xavierroy812.pythonanywhere.com/ and the free slot shows a 19 January 2027 expiry unless extended.
